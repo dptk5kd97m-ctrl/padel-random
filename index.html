@@ -1,52 +1,495 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pádel Random</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif;padding:16px}h1{color:#8ee0b0;text-align:center}.card{background:#1c293b;padding:16px;border-radius:14px;margin:14px 0}input,select,button,textarea{padding:12px;border-radius:9px;border:0;font-size:16px}input,select,textarea{background:#fff;color:#111}button{background:#39b66a;color:#fff;font-weight:bold}button.danger{background:#b93b45}.player{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}.player input[type=text]{flex:1;min-width:100px}.player select{width:125px}.player button{padding:8px}.small{font-size:13px;color:#c5d0df}.match{background:#26364b;border-radius:12px;padding:15px;margin:12px 0}.team{font-size:18px;font-weight:bold;margin:8px 0}hr{border-color:#526176}textarea{width:100%;min-height:70px;margin-top:8px}label{display:block;margin:10px 0}.btn2{width:100%;font-size:18px;margin-top:8px}</style></head>
-<body><h1>🎾 Pádel Random</h1>
-<div class="card"><h2>Jugadores</h2><div id="players"></div><div style="display:flex;gap:8px"><input id="newName" placeholder="Añadir jugador" style="flex:1"><button id="add">+</button></div></div>
-<div class="card"><h2>Configuración</h2><label>Pistas: <select id="courts"><option value="2">2 pistas (8 jugadores)</option><option value="3">3 pistas (12 jugadores)</option></select></label><p class="small">Cada pareja: derecha + revés, salvo jugadores indiferentes.</p><label><input type="checkbox" id="avoidPartners" checked> Evitar parejas repetidas de todo el historial</label><label><input type="checkbox" id="avoidOppPrev" checked> Evitar repetir rivales de la jornada anterior</label><h3>Prohibiciones de pareja</h3><p class="small">Escribe parejas que no deben jugar juntas, una por línea, separadas por guion. Ejemplo: Adolfo-Carlos</p><textarea id="partnerRules" placeholder="Nombre-Nombre"></textarea><h3>Prohibiciones de enfrentamiento</h3><p class="small">Dos jugadores que no deben enfrentarse (en equipos contrarios), una pareja por línea.</p><textarea id="oppRules" placeholder="Nombre-Nombre"></textarea></div>
-<div class="card"><button id="draw" class="btn2">🎲 SORTEAR</button><div id="result"></div><button id="save" class="btn2">💾 Guardar jornada</button><button id="share" class="btn2">📲 Compartir</button></div>
-<div class="card"><h2>Historial</h2><div id="history"></div><button class="danger btn2" id="clear">Borrar historial</button></div>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pádel Random</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif;padding:16px;max-width:900px;margin:auto}
+h1{color:#8ee0b0;text-align:center}
+.card{background:#1c293b;padding:16px;border-radius:14px;margin:14px 0}
+input,select,button,textarea{padding:12px;border-radius:9px;border:0;font-size:16px}
+input,select,textarea{background:#fff;color:#111}
+button{background:#39b66a;color:#fff;font-weight:bold;cursor:pointer}
+button.danger{background:#b93b45}
+.player{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.player input[type=text]{flex:1;min-width:100px}
+.player select{width:125px}
+.player button{padding:8px}
+.small{font-size:13px;color:#c5d0df}
+.match{background:#26364b;border-radius:12px;padding:15px;margin:12px 0}
+.team{font-size:18px;font-weight:bold;margin:8px 0}
+hr{border-color:#526176}
+.rule{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.rule select{flex:1;min-width:100px}
+.rule button{background:#b93b45}
+.rowbtn{display:flex;gap:8px}
+.rowbtn input{flex:1;min-width:0}
+.wide{width:100%;margin-top:8px}
+.tag{background:#36536e;padding:5px 8px;border-radius:8px;display:inline-block;margin:3px}
+</style>
+</head>
+<body>
+
+<h1>🎾 Pádel Random</h1>
+
+<div class="card">
+<h2>Jugadores y posiciones</h2>
+<div id="players"></div>
+<div class="rowbtn">
+<input id="newName" placeholder="Añadir jugador">
+<button id="add">Añadir</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Configuración</h2>
+<label>Pistas:
+<select id="courts">
+<option value="2">2 pistas · 8 jugadores</option>
+<option value="3">3 pistas · 12 jugadores</option>
+</select>
+</label>
+<p class="small">Cada pareja debe tener una Derecha y un Revés (salvo Indiferente).</p>
+
+<label><input id="avoidLastPartner" type="checkbox" checked> Evitar pareja de la jornada anterior</label><br>
+<label><input id="avoidLastOpp" type="checkbox" checked> Evitar rivales de la jornada anterior</label><br>
+<label><input id="avoidAllPartners" type="checkbox" checked> Evitar repetir pareja de todo el historial</label><br>
+<label><input id="rotate" type="checkbox" checked> Rotación de pistas</label>
+</div>
+
+<div class="card">
+<h2>Condicionantes</h2>
+<div class="small">Añade prohibiciones que se mantendrán hasta que las elimines. Pueden ser pareja o rivales.</div>
+<div class="rule">
+<select id="ruleA"></select>
+<select id="ruleType">
+<option value="pair">No pueden ser pareja</option>
+<option value="opponent">No pueden enfrentarse</option>
+</select>
+<select id="ruleB"></select>
+<button id="addRule">Añadir</button>
+</div>
+<div id="rules"></div>
+</div>
+
+<div class="card">
+<button id="draw" class="wide" style="font-size:20px">🎲 SORTEAR PARTIDOS</button>
+<div id="result"></div>
+<button id="save" class="wide">💾 Guardar jornada</button>
+<button id="share" class="wide">📲 Copiar / compartir</button>
+</div>
+
+<div class="card">
+<h2>Historial de jornadas</h2>
+<div id="history"></div>
+<button class="danger wide" id="clear">Borrar historial</button>
+<button class="wide" id="export">Exportar copia de seguridad</button>
+<input id="importFile" type="file" accept="application/json" style="display:none">
+<button class="wide" id="import">Importar copia</button>
+</div>
+
 <script>
 const initial=['Adolfo','Carlos','Javi','Miguel','Pedro','Pablo','Sergio','Ángel','Fran','Luis','Dani','Raúl'];
-let players=JSON.parse(localStorage.getItem('pr_players')||'null');if(!players)players=initial.map((name,i)=>({name,side:'indiferente',active:i<8}));
-let lastDraw=null,history=JSON.parse(localStorage.getItem('pr_history')||'[]');
-let partnerRules=localStorage.getItem('pr_partner_rules')||'',oppRules=localStorage.getItem('pr_opp_rules')||'';
-function saveState(){localStorage.setItem('pr_players',JSON.stringify(players));localStorage.setItem('pr_history',JSON.stringify(history));localStorage.setItem('pr_partner_rules',partnerRules);localStorage.setItem('pr_opp_rules',oppRules)}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderPlayers(){const el=document.getElementById('players');el.innerHTML='';players.forEach((p,i)=>{const row=document.createElement('div');row.className='player';row.innerHTML=`<input type="checkbox" ${p.active?'checked':''}><input type="text" value="${esc(p.name)}"><select><option value="derecha">Derecha</option><option value="reves">Revés</option><option value="indiferente">Indiferente</option></select><button class="danger">X</button>`;let ins=row.querySelectorAll('input'),sel=row.querySelector('select');sel.value=p.side;ins[0].onchange=()=>{p.active=ins[0].checked;saveState()};ins[1].onchange=()=>{p.name=ins[1].value.trim();saveState()};sel.onchange=()=>{p.side=sel.value;saveState()};row.querySelector('button').onclick=()=>{players.splice(i,1);saveState();renderPlayers()};el.appendChild(row)})}
-function addPlayer(){let inp=document.getElementById('newName'),n=inp.value.trim();if(!n)return;if(players.some(p=>p.name.toLowerCase()===n.toLowerCase())){alert('Ese jugador ya existe');return}players.push({name:n,side:'indiferente',active:true});inp.value='';saveState();renderPlayers()}
-document.getElementById('add').onclick=addPlayer;document.getElementById('newName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addPlayer()}};
-function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function ruleSet(text){return text.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).map(x=>x.split(/\s*[-–]\s*/).map(s=>s.trim().toLowerCase())).filter(a=>a.length===2)}
-function hasRule(a,b,rules){return rules.some(r=>r.includes(a.name.toLowerCase())&&r.includes(b.name.toLowerCase()))}
-function validPair(a,b,forbidden){return !(a.side==='derecha'&&b.side==='derecha'||a.side==='reves'&&b.side==='reves')&&!hasRule(a,b,forbidden)}
-function partnerKey(a,b){return [a.name.toLowerCase(),b.name.toLowerCase()].sort().join('|')}
-function opponentPairsInHistory(h){let set=new Set();if(!h||!h.matches)return set;h.matches.forEach(m=>{let t=m.pairs;for(let i=0;i<2;i++)for(let a of t[i])for(let b of t[1-i])set.add(partnerKey(a,b))});return set}
-function allPartnerHistory(){let s=new Set();history.forEach(h=>h.matches.forEach(m=>m.pairs.forEach(p=>s.add(partnerKey(p[0],p[1])))));return s}
-function solvePairs(list, forbidden, repeatSet, avoidRepeat){let tries=0;function rec(arr,pairs){if(!arr.length)return pairs;if(++tries>150000)return null;let first=arr[0],cands=shuffle(arr.slice(1));for(let b of cands){if(!validPair(first,b,forbidden))continue;if(avoidRepeat&&repeatSet.has(partnerKey(first,b)))continue;let res=rec(arr.filter(x=>x!==first&&x!==b),pairs.concat([[first,b]]));if(res)return res}return null}return rec(shuffle([...list]),[])}
-function opponentCompatible(match,oppForbidden,prevOpp){let p=match.pairs;for(let a of p[0])for(let b of p[1]){if(hasRule(a,b,oppForbidden))return false;if(prevOpp&&prevOpp.has(partnerKey(a,b)))return false}return true}
-function buildMatches(pairs,oppForbidden,prevOpp){let combos=[];for(let i=0;i<pairs.length;i+=2){let p1=pairs[i],p2=pairs[i+1];combos.push({court:combos.length+1,pairs:[p1,p2]})}shuffle(combos);
-for(let attempt=0;attempt<4000;attempt++){shuffle(combos);for(let m of combos)if(Math.random()<.5)m.pairs.reverse();if(combos.every(m=>opponentCompatible(m,oppForbidden,prevOpp)))return combos}return null}
-function rotateCourts(matches){
- if(!history.length)return matches;
- const last=history[0].matches||[], map={};
- last.forEach(m=>m.pairs.flat().forEach(p=>map[p.name.toLowerCase()]=Number(m.court)));
- const n=matches.length;if(!n)return matches;
- const target=c=>n===2?(c===1?2:1):((c%n)+1);
- let bestScore=-1,bestOrder=null;
- function permute(arr,idx){
-  if(idx===arr.length){let score=0;arr.forEach((mi,cidx)=>matches[mi].pairs.flat().forEach(p=>{let oldCourt=map[p.name.toLowerCase()];if(oldCourt&&target(oldCourt)===cidx+1)score++}));if(score>bestScore){bestScore=score;bestOrder=arr.slice()}return}
-  for(let i=idx;i<arr.length;i++){[arr[idx],arr[i]]=[arr[i],arr[idx]];permute(arr,idx+1);[arr[idx],arr[i]]=[arr[i],arr[idx]]}
- }
- permute(matches.map((_,i)=>i),0);
- if(bestOrder)bestOrder.forEach((mi,cidx)=>matches[mi].court=cidx+1);
- return matches;
+
+let players=JSON.parse(localStorage.getItem('pr_players')||'null');
+if(!players)players=initial.map((name,i)=>({name,side:'indiferente',active:i<8}));
+
+let history=JSON.parse(localStorage.getItem('pr_history')||'[]');
+let rules=JSON.parse(localStorage.getItem('pr_rules')||'[]');
+let lastDraw=null;
+
+function saveState(){
+localStorage.setItem('pr_players',JSON.stringify(players));
+localStorage.setItem('pr_history',JSON.stringify(history));
+localStorage.setItem('pr_rules',JSON.stringify(rules));
 }
-function drawMatches(){let active=players.filter(p=>p.active),expected=Number(document.getElementById('courts').value)*4;if(active.length!==expected){alert('Debes tener exactamente '+expected+' jugadores activos.');return}partnerRules=document.getElementById('partnerRules').value;oppRules=document.getElementById('oppRules').value;saveState();let fr=ruleSet(partnerRules),or=ruleSet(oppRules),histPartners=allPartnerHistory(),prevOpp= document.getElementById('avoidOppPrev').checked&&history.length?opponentPairsInHistory(history[0]):null;let avoid=document.getElementById('avoidPartners').checked;let pairs=solvePairs(active,fr,histPartners,avoid);if(!pairs&&avoid){pairs=solvePairs(active,fr,histPartners,false);if(pairs)alert('No se pudo evitar todas las parejas históricas; se ha priorizado no repetir rivales recientes y respetar prohibiciones.')}if(!pairs){alert('No hay combinación posible respetando las reglas.');return}let matches=buildMatches(pairs,or,prevOpp);if(!matches){matches=buildMatches(pairs,or,null);if(matches)alert('No se pudo evitar todos los rivales de la jornada anterior, pero se respetan las prohibiciones de enfrentamiento.')}if(!matches){alert('No se encuentra distribución de partidos que respete las prohibiciones de enfrentamiento.');return}lastDraw=rotateCourts(matches);renderDraw()}
-function renderDraw(){let el=document.getElementById('result');if(!lastDraw){el.innerHTML='';return}el.innerHTML=lastDraw.map(m=>`<div class="match"><h3>🎾 Pista ${m.court}</h3><div class="team">${esc(m.pairs[0][0].name)} + ${esc(m.pairs[0][1].name)}</div><hr><div class="team">${esc(m.pairs[1][0].name)} + ${esc(m.pairs[1][1].name)}</div></div>`).join('')}
-function saveDraw(){if(!lastDraw){alert('Primero realiza un sorteo');return}history.unshift({date:new Date().toLocaleString('es-ES'),matches:lastDraw});saveState();renderHistory();alert('Jornada guardada')}
-function renderHistory(){let el=document.getElementById('history');if(!history.length){el.innerHTML='<p>No hay jornadas guardadas.</p>';return}el.innerHTML=history.map((h,i)=>`<div class="match"><b>${esc(h.date)}</b>${h.matches.map(m=>`<p>Pista ${m.court}:<br>${esc(m.pairs[0].map(p=>p.name).join(' + '))}<br>vs<br>${esc(m.pairs[1].map(p=>p.name).join(' + '))}</p>`).join('')}<button class="danger" onclick="deleteHistory(${i})">Eliminar</button></div>`).join('')}
-function deleteHistory(i){history.splice(i,1);saveState();renderHistory()}function clearHistory(){if(confirm('¿Borrar todo el historial?')){history=[];saveState();renderHistory()}}
-function share(){if(!lastDraw){alert('Primero realiza un sorteo');return}let t='🎾 PADEL RANDOM\n\n';lastDraw.forEach(m=>{t+='PISTA '+m.court+'\n'+m.pairs[0].map(p=>p.name).join(' + ')+'\nVS\n'+m.pairs[1].map(p=>p.name).join(' + ')+'\n\n'});if(navigator.share)navigator.share({text:t});else prompt('Copia el resultado:',t)}
-document.getElementById('draw').onclick=drawMatches;document.getElementById('save').onclick=saveDraw;document.getElementById('share').onclick=share;document.getElementById('clear').onclick=clearHistory;document.getElementById('partnerRules').value=partnerRules;document.getElementById('oppRules').value=oppRules;renderPlayers();renderHistory();
-</script></body></html>
+
+function esc(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderPlayers(){
+const el=document.getElementById('players');
+el.innerHTML='';
+players.forEach((p,i)=>{
+const row=document.createElement('div');
+row.className='player';
+row.innerHTML=`<input type="checkbox" ${p.active?'checked':''}><input type="text" value="${esc(p.name)}"><select><option value="derecha">Derecha</option><option value="reves">Revés</option><option value="indiferente">Indiferente</option></select><button class="danger">X</button>`;
+let ins=row.querySelectorAll('input');
+let sel=row.querySelector('select');
+sel.value=p.side;
+
+ins[0].onchange=()=>{p.active=ins[0].checked;saveState()};
+ins[1].onchange=()=>{p.name=ins[1].value.trim();saveState();renderRules()};
+sel.onchange=()=>{p.side=sel.value;saveState()};
+
+row.querySelector('button').onclick=()=>{
+players.splice(i,1);
+saveState();
+renderPlayers();
+renderRules();
+};
+
+el.appendChild(row);
+});
+renderRules();
+}
+
+function addPlayer(){
+let inp=document.getElementById('newName');
+let n=inp.value.trim();
+if(!n)return;
+if(players.some(p=>p.name.toLowerCase()===n.toLowerCase())){
+alert('Ese jugador ya existe');
+return;
+}
+players.push({name:n,side:'indiferente',active:true});
+inp.value='';
+saveState();
+renderPlayers();
+}
+
+document.getElementById('add').onclick=addPlayer;
+document.getElementById('newName').onkeydown=e=>{
+if(e.key==='Enter'){e.preventDefault();addPlayer()}
+};
+
+function shuffle(a){
+for(let i=a.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+function partnerKey(a,b){
+return [a.name.toLowerCase(),b.name.toLowerCase()].sort().join('|');
+}
+
+function hasRule(a,b,type){
+return rules.some(r=>r.type===type&&
+((r.a===a.name&&r.b===b.name)||(r.a===b.name&&r.b===a.name)));
+}
+
+function validPair(a,b){
+if(a.side==='derecha'&&b.side==='derecha')return false;
+if(a.side==='reves'&&b.side==='reves')return false;
+if(hasRule(a,b,'pair'))return false;
+return true;
+}
+
+function renderRules(){
+const a=document.getElementById('ruleA');
+const b=document.getElementById('ruleB');
+if(!a||!b)return;
+
+a.innerHTML='';
+b.innerHTML='';
+
+players.forEach(p=>{
+a.add(new Option(p.name,p.name));
+b.add(new Option(p.name,p.name));
+});
+
+const el=document.getElementById('rules');
+el.innerHTML=rules.map((r,i)=>
+`<div class="tag">${esc(r.a)} ${r.type==='pair'?'🤝':'⚔️'} ${esc(r.b)}
+<button onclick="deleteRule(${i})" style="padding:4px">X</button></div>`
+).join('');
+}
+
+document.getElementById('addRule').onclick=()=>{
+let a=document.getElementById('ruleA').value;
+let b=document.getElementById('ruleB').value;
+let type=document.getElementById('ruleType').value;
+if(!a||!b||a===b)return;
+if(rules.some(r=>r.a===a&&r.b===b&&r.type===type||r.a===b&&r.b===a&&r.type===type)){
+alert('Esta restricción ya existe');
+return;
+}
+rules.push({a,b,type});
+saveState();
+renderRules();
+};
+
+function deleteRule(i){
+rules.splice(i,1);
+saveState();
+renderRules();
+}
+
+function allPartnerHistory(){
+let s=new Set();
+history.forEach(h=>{
+h.matches.forEach(m=>{
+m.pairs.forEach(p=>s.add(partnerKey(p[0],p[1])));
+});
+});
+return s;
+}
+
+function opponentPairsInHistory(h){
+let set=new Set();
+if(!h||!h.matches)return set;
+h.matches.forEach(m=>{
+let t=m.pairs;
+for(let i=0;i<2;i++)
+for(let a of t[i])
+for(let b of t[1-i])
+set.add(partnerKey(a,b));
+});
+return set;
+}
+
+function solvePairs(list,repeatSet,avoidRepeat,avoidLast){
+let tries=0;
+
+function rec(arr,pairs){
+if(!arr.length)return pairs;
+if(++tries>150000)return null;
+
+let first=arr[0];
+let cands=shuffle(arr.slice(1));
+
+for(let b of cands){
+if(!validPair(first,b))continue;
+if(avoidRepeat&&repeatSet.has(partnerKey(first,b)))continue;
+if(avoidLast&&avoidLast.has(partnerKey(first,b)))continue;
+
+let res=rec(arr.filter(x=>x!==first&&x!==b),pairs.concat([[first,b]]));
+if(res)return res;
+}
+return null;
+}
+return rec(shuffle([...list]),[]);
+}
+
+function buildMatches(pairs,opponentForbidden,prevOpp){
+let combos=[];
+
+function search(remaining,grouped){
+if(!remaining.length){
+if(grouped.every(m=>opponentCompatible(m,opponentForbidden,prevOpp))){
+return grouped;
+}
+return null;
+}
+
+let first=remaining[0];
+for(let i=1;i<remaining.length;i++){
+let second=remaining[i];
+let match={court:grouped.length+1,pairs:[first,second]};
+if(opponentCompatible(match,opponentForbidden,prevOpp)){
+let next=remaining.filter((_,idx)=>idx!==0&&idx!==i);
+let result=search(next,grouped.concat([match]));
+if(result)return result;
+}
+}
+return null;
+}
+
+let result=search(pairs,[]);
+if(!result&&prevOpp)result=buildMatches(pairs,opponentForbidden,null);
+if(!result)return null;
+
+shuffle(result);
+result.forEach(m=>{if(Math.random()<.5)m.pairs.reverse()});
+return result;
+}
+
+function opponentCompatible(match,opponentForbidden,prevOpp){
+let p=match.pairs;
+for(let a of p[0])for(let b of p[1]){
+if(hasRule(a,b,'opponent'))return false;
+if(prevOpp&&prevOpp.has(partnerKey(a,b)))return false;
+}
+return true;
+}
+
+function rotateCourts(matches){
+if(!history.length)return matches;
+
+const last=history[0].matches||[];
+const map={};
+
+last.forEach(m=>m.pairs.flat().forEach(p=>map[p.name.toLowerCase()]=Number(m.court)));
+
+const n=matches.length;
+if(!n)return matches;
+
+const target=c=>n===2?(c===1?2:1):((c%n)+1);
+
+let bestScore=-1,bestOrder=null;
+
+function permute(arr,idx){
+if(idx===arr.length){
+let score=0;
+arr.forEach((mi,cidx)=>{
+matches[mi].pairs.flat().forEach(p=>{
+let oldCourt=map[p.name.toLowerCase()];
+if(oldCourt&&target(oldCourt)===cidx+1)score++;
+});
+});
+if(score>bestScore){bestScore=score;bestOrder=arr.slice()}
+return;
+}
+for(let i=idx;i<arr.length;i++){
+[arr[idx],arr[i]]=[arr[i],arr[idx]];
+permute(arr,idx+1);
+[arr[idx],arr[i]]=[arr[i],arr[idx]];
+}
+}
+
+permute(matches.map((_,i)=>i),0);
+if(bestOrder)bestOrder.forEach((mi,cidx)=>matches[mi].court=cidx+1);
+return matches;
+}
+
+function drawMatches(){
+let active=players.filter(p=>p.active);
+let expected=Number(document.getElementById('courts').value)*4;
+
+if(active.length!==expected){
+alert('Debes tener exactamente '+expected+' jugadores activos.');
+return;
+}
+
+let histPartners=allPartnerHistory();
+let prevPartner=history.length?new Set(history[0].matches.map(m=>m.pairs.map(p=>partnerKey(p[0],p[1]))).flat()):new Set();
+let prevOpp=document.getElementById('avoidLastOpp').checked&&history.length?opponentPairsInHistory(history[0]):null;
+
+let avoidAll=document.getElementById('avoidAllPartners').checked;
+let avoidLast=document.getElementById('avoidLastPartner').checked;
+
+let pairs=solvePairs(active,histPartners,avoidAll,avoidLast?prevPartner:null);
+
+if(!pairs&&avoidAll){
+pairs=solvePairs(active,new Set(),false,avoidLast?prevPartner:null);
+if(pairs)alert('No se pudo evitar todas las parejas históricas. Se ha priorizado el resto de restricciones.');
+}
+
+if(!pairs){
+alert('No hay combinación posible respetando las reglas.');
+return;
+}
+
+let matches=buildMatches(pairs,null,prevOpp);
+
+if(!matches){
+alert('No se encuentra distribución que respete las restricciones de enfrentamiento.');
+return;
+}
+
+lastDraw=document.getElementById('rotate').checked?rotateCourts(matches):matches;
+renderDraw();
+}
+
+function renderDraw(){
+let el=document.getElementById('result');
+if(!lastDraw){el.innerHTML='';return}
+
+el.innerHTML=lastDraw.map(m=>
+`<div class="match">
+<h3>🎾 Pista ${m.court}</h3>
+<div class="team">${esc(m.pairs[0][0].name)} + ${esc(m.pairs[0][1].name)}</div>
+<hr>
+<div class="team">${esc(m.pairs[1][0].name)} + ${esc(m.pairs[1][1].name)}</div>
+</div>`
+).join('');
+}
+
+function saveDraw(){
+if(!lastDraw){alert('Primero realiza un sorteo');return}
+history.unshift({date:new Date().toLocaleString('es-ES'),matches:lastDraw});
+saveState();
+renderHistory();
+alert('Jornada guardada. El historial se usará en los próximos sorteos.');
+}
+
+function renderHistory(){
+let el=document.getElementById('history');
+if(!history.length){el.innerHTML='<p>No hay jornadas guardadas.</p>';return}
+
+el.innerHTML=history.map((h,i)=>
+`<div class="match">
+<b>${esc(h.date)}</b>
+${h.matches.map(m=>`<p><b>Pista ${m.court}:</b><br>
+${esc(m.pairs[0].map(p=>p.name).join(' + '))}<br>
+VS<br>
+${esc(m.pairs[1].map(p=>p.name).join(' + '))}</p>`).join('')}
+<button class="danger" onclick="deleteHistory(${i})">Eliminar</button>
+</div>`
+).join('');
+}
+
+function deleteHistory(i){
+history.splice(i,1);
+saveState();
+renderHistory();
+}
+
+function clearHistory(){
+if(confirm('¿Borrar todo el historial?')){
+history=[];
+saveState();
+renderHistory();
+}
+}
+
+function share(){
+if(!lastDraw){alert('Primero realiza un sorteo');return}
+let t='🎾 PADEL RANDOM\n\n';
+lastDraw.forEach(m=>{
+t+='PISTA '+m.court+'\n'+
+m.pairs[0].map(p=>p.name).join(' + ')+'\nVS\n'+
+m.pairs[1].map(p=>p.name).join(' + ')+'\n\n';
+});
+if(navigator.share)navigator.share({text:t}).catch(()=>{});
+else if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Copiado'));
+else prompt('Copia el resultado:',t);
+}
+
+function exportData(){
+let data={players,history,rules};
+let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+let a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download='padel-random-backup.json';
+a.click();
+URL.revokeObjectURL(a.href);
+}
+
+function importData(file){
+let r=new FileReader();
+r.onload=()=>{
+try{
+let d=JSON.parse(r.result);
+if(d.players)players=d.players;
+if(d.history)history=d.history;
+if(d.rules)rules=d.rules;
+saveState();
+renderPlayers();
+renderHistory();
+renderRules();
+alert('Copia restaurada');
+}catch(e){alert('Archivo inválido')}
+};
+r.readAsText(file);
+}
+
+document.getElementById('draw').onclick=drawMatches;
+document.getElementById('save').onclick=saveDraw;
+document.getElementById('share').onclick=share;
+document.getElementById('clear').onclick=clearHistory;
+document.getElementById('export').onclick=exportData;
+document.getElementById('import').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0])};
+
+renderPlayers();
+renderHistory();
+renderRules();
+</script>
+</body>
+</html>
